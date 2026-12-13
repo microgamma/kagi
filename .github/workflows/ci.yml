@@ -1,0 +1,134 @@
+name: CI
+
+# Every PR and every push to master is checked; master is then deployed to
+# https://kagi.microgamma.io (infra/web.yml).
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+# A PR's newer push replaces its running checks; master's deploys queue.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # The Rust workspace: the core, the CLI and the wasm crate.
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked
+      - run: cargo test --workspace --locked
+
+  # The PWA: type-checked, built for production, then the e2e suite against
+  # the dev server and Anvil.
+  web:
+    runs-on: ubuntu-latest
+    env:
+      KAGI_URL: http://localhost:4300
+      KAGI_RPC: http://127.0.0.1:8545
+    steps:
+      - uses: actions/checkout@v4
+
+      # @kage/engine is a file: link to the kage repo beside this one.
+      - uses: actions/checkout@v4
+        with:
+          repository: microgamma/kage
+          ref: ${{ vars.KAGE_REF || 'master' }}
+          path: kage
+      - run: ln -s "$GITHUB_WORKSPACE/kage" "$GITHUB_WORKSPACE/../kage"
+
+      # No RUSTFLAGS from the action: kage's .cargo/config.toml sets the
+      # getrandom backend for wasm, and RUSTFLAGS would replace it.
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          target: wasm32-unknown-unknown
+          rustflags: ''
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-pack
+      - uses: foundry-rs/foundry-toolchain@v1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            kage/package-lock.json
+
+      - name: kage's engine
+        working-directory: kage
+        run: |
+          npm ci
+          scripts/build-wasm.sh
+
+      - run: npm ci
+        working-directory: web
+      - run: npm run build
+        working-directory: web
+
+      - name: e2e
+        working-directory: web
+        run: |
+          npx playwright install --with-deps chromium
+          anvil --chain-id 31337 --silent &
+          npm start -- --port 4300 --strictPort > vite.log 2>&1 &
+          timeout 120 sh -c 'until curl -sf "$KAGI_URL" >/dev/null && curl -sf -X POST -H "content-type: application/json" \
+            --data "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"eth_chainId\"}" "$KAGI_RPC" >/dev/null; do sleep 1; done'
+          npx playwright test
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e
+          path: |
+            web/test-results
+            web/vite.log
+
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: web/dist
+          retention-days: 7
+
+  # master only, through the `web` environment: GitHub's OIDC token buys the
+  # kagi-web-deploy role (infra/ci.yml), no stored keys. Needs repository
+  # variables AWS_ROLE_ARN and WEB_CERTIFICATE_ARN.
+  deploy:
+    needs: [core, web]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    environment:
+      name: web
+      url: https://kagi.microgamma.io/
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: web/dist
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: eu-west-1
+      - name: Stack
+        run: |
+          aws cloudformation deploy --stack-name kagi-web --template-file infra/web.yml \
+            --no-fail-on-empty-changeset \
+            --parameter-overrides DomainName=kagi.microgamma.io \
+              CertificateArn="${{ vars.WEB_CERTIFICATE_ARN }}" \
+              HostedZoneId=Z3QXSPQKZMPFSD
+      - name: Upload
+        run: scripts/publish-web.sh kagi-web web/dist
