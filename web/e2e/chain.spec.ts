@@ -1,7 +1,7 @@
 import { ACCOUNT_0, expect, rpc, test } from './fixtures';
 
 /**
- * kagi never talks to a chain itself: it signs, the user broadcasts. These
+ * kagi never broadcasts: it signs, the user broadcasts. These
  * tests play the user's part against the stack's Anvil.
  */
 test.describe.configure({ mode: 'serial' });

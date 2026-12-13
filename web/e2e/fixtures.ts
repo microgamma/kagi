@@ -56,7 +56,7 @@ export class Wallet {
     priorityFee?: string;
   }): Promise<{ raw: string; hash: string }> {
     if (tx.chainId) {
-      await this.page.getByRole('combobox', { name: 'Network' }).selectOption('other');
+      await this.page.getByRole('combobox', { name: 'Network', exact: true }).selectOption('other');
       await this.field('Chain ID').fill(tx.chainId);
     }
     await this.field('Nonce').fill(tx.nonce);

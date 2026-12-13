@@ -1,19 +1,17 @@
-import { Component, css, html, OnInit } from '@microphi/flux';
+import { Component, css, html, OnDestroy, OnInit } from '@microphi/flux';
+import { Subscription } from 'rxjs';
+import type { Pending, Session } from '../connect/connect';
+import { parsePairing, type Pairing } from '../connect/protocol';
+import { CHAINS, NETWORKS } from '../chains';
 import { fromHex, parseUnits } from '../kagi';
-import { copy, formatUnits, kagi } from '../session';
+import { balance, rpcUrl, setRpcUrl } from '../rpc';
+import { connect, copy, formatUnits, kagi, takeLink } from '../session';
 import { Vault } from '../vault';
 
-type Tab = 'send' | 'message' | 'verify';
+type Tab = 'send' | 'message' | 'verify' | 'connect';
 
-const CHAINS = [
-  { id: '1', name: 'Ethereum', symbol: 'ETH' },
-  { id: '11155111', name: 'Sepolia', symbol: 'ETH' },
-  { id: '8453', name: 'Base', symbol: 'ETH' },
-  { id: '10', name: 'OP Mainnet', symbol: 'ETH' },
-  { id: '42161', name: 'Arbitrum One', symbol: 'ETH' },
-  { id: '137', name: 'Polygon', symbol: 'POL' },
-  { id: 'other', name: 'Other…', symbol: '' },
-];
+/** The network the balance is shown for, remembered on this device. */
+const NETWORK = 'kagi.network';
 
 /** The unlocked wallet: accounts, transactions, messages. */
 @Component({
@@ -66,6 +64,38 @@ const CHAINS = [
       color: var(--teal);
     }
 
+    /* The balance: one more readout on the plate. */
+    .balance {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.5ch;
+      align-items: center;
+      margin-top: 0.9em;
+      padding-top: 0.8em;
+      border-top: 1px dashed rgb(255 158 61 / 0.25);
+    }
+    .balance select {
+      width: auto;
+      font: 400 0.75rem / 1.2 var(--term);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--teal);
+    }
+    .balance output {
+      font: 600 1.05rem / 1.3 var(--mono);
+      color: var(--fg);
+      text-shadow: var(--glow-amber);
+    }
+    .balance output::before {
+      content: 'BAL ';
+      font: 400 0.75rem / 1 var(--term);
+      color: var(--teal);
+      text-shadow: none;
+    }
+    .rpc {
+      margin-top: 0.8em;
+    }
+
     /* Tabs: function keys along the terminal's edge. */
     .tabs {
       display: flex;
@@ -96,6 +126,63 @@ const CHAINS = [
       content: '$ ';
       color: var(--teal);
     }
+
+    /* A dApp's request: the neon sign is on until you answer it. */
+    .request {
+      border-color: rgb(255 61 127 / 0.6);
+      box-shadow: 0 0 24px rgb(255 61 127 / 0.18);
+    }
+    .request > h2:first-child {
+      color: var(--neon);
+    }
+    .request h3 {
+      margin: 0.6em 0 0.4em;
+      color: var(--fg);
+    }
+    .from {
+      margin: 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1ch;
+      align-items: baseline;
+    }
+    .detail {
+      margin: 0;
+      padding: 0.6em 1.5ch;
+      max-height: 16rem;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+      font: 400 0.85rem / 1.5 var(--mono);
+      color: var(--text);
+      background: rgb(3 8 11 / 0.6);
+      border-left: 2px solid var(--neon);
+    }
+
+    .list-title {
+      margin: 1.6em 0 0.5em;
+      font: 400 0.8rem / 1.2 var(--term);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--teal);
+    }
+    .sessions {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+    .sessions li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 2ch;
+      padding: 0.6em 0;
+      border-top: 1px solid var(--border);
+    }
+    .sessions .muted {
+      display: block;
+      font-size: 0.8rem;
+    }
   `,
   template: html`
     <section class="card plate">
@@ -110,12 +197,50 @@ const CHAINS = [
         <button class="small" (click)="copyText(address)">{{ copied === address ? 'Copied' : 'Copy' }}</button>
       </div>
       <p class="path">m/44'/60'/0'/0/{{ account }}</p>
+      <div class="balance">
+        <select aria-label="Balance network" (change)="showNetwork($event.target.value)">
+          <option fx-for="n of networks; track n.id" [value]="n.id" [selected]="n.id === network">{{ n.name }}</option>
+        </select>
+        <output aria-label="Balance" fx-if="hasRpc">{{ balanceText }}</output>
+        <button class="ghost small" fx-if="hasRpc" (click)="refreshBalance()">Refresh</button>
+        <button class="ghost small" (click)="toggleRpc()">{{ hasRpc ? 'Node' : 'Show balance' }}</button>
+      </div>
+      <div class="rpc" fx-if="editRpc">
+        <p class="muted">
+          kagi asks this node for balances, so it learns this wallet's addresses and your IP: use your own node, or
+          one you trust. Kept on this device only.
+        </p>
+        <label class="field">
+          <span>RPC URL for {{ networkName }}</span>
+          <input class="mono" spellcheck="false" placeholder="https://…" [value]="rpcText" (input)="rpcText = $event.target.value" />
+        </label>
+        <p class="error" fx-if="rpcError">{{ rpcError }}</p>
+        <div class="actions">
+          <button class="ghost" fx-if="hasRpc" (click)="saveRpc('')">Forget node</button>
+          <button class="primary" [disabled]="!rpcText.trim()" (click)="saveRpc(rpcText)">Save node</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card request" fx-for="p of pending; track p.key">
+      <h2>Request</h2>
+      <p class="from">
+        <strong>{{ p.session.name }}</strong>
+        <span class="muted">{{ p.session.origin }} · Account {{ p.session.account + 1 }}</span>
+      </p>
+      <h3>{{ p.title }}</h3>
+      <pre class="detail">{{ p.detail }}</pre>
+      <div class="actions">
+        <button class="danger" (click)="rejectRequest(p)">Reject</button>
+        <button class="primary" (click)="approveRequest(p)">Approve</button>
+      </div>
     </section>
 
     <nav class="tabs">
       <button [class.active]="tab === 'send'" (click)="show('send')">Sign transaction</button>
       <button [class.active]="tab === 'message'" (click)="show('message')">Sign message</button>
       <button [class.active]="tab === 'verify'" (click)="show('verify')">Verify</button>
+      <button [class.active]="tab === 'connect'" (click)="show('connect')">Connections</button>
     </nav>
 
     <p class="error" fx-if="error">{{ error }}</p>
@@ -128,7 +253,7 @@ const CHAINS = [
       <div class="grid">
         <label class="field">
           <span>Network</span>
-          <select (change)="chain = $event.target.value; clearTx()">
+          <select aria-label="Network" (change)="chain = $event.target.value; clearTx()">
             <option fx-for="c of chains; track c.id" [value]="c.id" [selected]="c.id === chain">{{ c.name }}</option>
           </select>
         </label>
@@ -215,9 +340,45 @@ const CHAINS = [
       </label>
       <p fx-if="verifyMessage && verifySignature" [class.ok]="recovered" [class.error]="!recovered">{{ verifyResult }}</p>
     </section>
+
+    <section class="card" fx-if="tab === 'connect'">
+      <p class="error" fx-if="!connectEnabled">This build has no kage relay, so it cannot reach dApps.</p>
+      <p class="muted">
+        A dApp shows a kagi link: open it, or paste it here. Requests then reach this wallet through kage, end to end
+        encrypted, and wait for you; the dApp broadcasts what you sign.
+      </p>
+      <label class="field">
+        <span>Pairing link</span>
+        <input
+          class="mono"
+          spellcheck="false"
+          placeholder="web+kagi:connect?…"
+          [value]="linkText"
+          (input)="linkText = $event.target.value; readLink()"
+        />
+      </label>
+      <div fx-if="proposal">
+        <p class="summary">{{ proposalSummary }}</p>
+        <div class="actions">
+          <button class="ghost" (click)="dismissProposal()">Cancel</button>
+          <button class="primary" [disabled]="pairing || !connectEnabled" (click)="pair()">Connect</button>
+        </div>
+      </div>
+      <h3 class="list-title">Connected</h3>
+      <p class="muted" fx-if="!sessions.length">No dApps yet.</p>
+      <ul class="sessions">
+        <li fx-for="s of sessions; track s.peer">
+          <div>
+            <strong>{{ s.name }}</strong>
+            <span class="muted">{{ s.origin }} · Account {{ s.account + 1 }} · chain {{ s.chainId }}</span>
+          </div>
+          <button class="small danger" (click)="disconnect(s)">Disconnect</button>
+        </li>
+      </ul>
+    </section>
   `,
 })
-export class Wallet implements OnInit {
+export class Wallet implements OnInit, OnDestroy {
   accounts: number[] = [0];
   account = 0;
   address = '';
@@ -244,10 +405,97 @@ export class Wallet implements OnInit {
   verifyMessage = '';
   verifySignature = '';
 
+  networks = NETWORKS;
+  network = NETWORKS.some((n) => n.id === localStorage.getItem(NETWORK)) ? localStorage.getItem(NETWORK)! : '1';
+  hasRpc = rpcUrl(this.network) !== null;
+  balanceText = '';
+  editRpc = false;
+  rpcText = '';
+  rpcError = '';
+
+  connectEnabled = connect().enabled;
+  pending: Pending[] = [];
+  sessions: Session[] = [];
+  linkText = '';
+  proposal: Pairing | null = null;
+  pairing = false;
+  private subs = new Subscription();
+
   async fxOnInit(): Promise<void> {
     const n = await Vault.accounts();
     this.accounts = Array.from({ length: n }, (_, i) => i);
     this.select(0);
+    const c = connect();
+    this.subs.add(c.pending$.subscribe((p) => (this.pending = p)));
+    this.subs.add(c.sessions$.subscribe((s) => (this.sessions = s)));
+    const link = takeLink();
+    if (link) {
+      this.tab = 'connect';
+      this.linkText = link;
+      this.readLink();
+    }
+    c.start().catch((e: unknown) => this.fail(e));
+  }
+
+  /** Locking unmounts the wallet: dApps then wait in the mailboxes. */
+  fxOnDestroy(): void {
+    this.subs.unsubscribe();
+    connect().stop();
+  }
+
+  private fail(e: unknown): void {
+    this.error = e instanceof Error ? e.message : String(e);
+  }
+
+  readLink(): void {
+    this.error = '';
+    this.proposal = null;
+    if (!this.linkText.trim()) return;
+    try {
+      this.proposal = parsePairing(this.linkText);
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  get proposalSummary(): string {
+    const p = this.proposal;
+    if (!p) return '';
+    return (
+      `${p.name} (${p.origin || 'no origin given'}) asks to connect to Account ${this.account + 1}, ` +
+      `${this.address}, on chain ${p.chainId}. It will see this address and can ask you to sign: each request waits for you here.`
+    );
+  }
+
+  dismissProposal(): void {
+    this.proposal = null;
+    this.linkText = '';
+  }
+
+  async pair(): Promise<void> {
+    if (!this.proposal) return;
+    this.pairing = true;
+    this.error = '';
+    try {
+      await connect().pair(this.proposal, this.account);
+      this.dismissProposal();
+    } catch (e) {
+      this.fail(e);
+    } finally {
+      this.pairing = false;
+    }
+  }
+
+  async approveRequest(p: Pending): Promise<void> {
+    await connect().approve(p);
+  }
+
+  rejectRequest(p: Pending): void {
+    connect().reject(p);
+  }
+
+  async disconnect(s: Session): Promise<void> {
+    await connect().disconnect(s).catch((e: unknown) => this.fail(e));
   }
 
   select(index: number | string): void {
@@ -255,6 +503,53 @@ export class Wallet implements OnInit {
     this.address = kagi().address(this.account);
     this.signature = '';
     this.clearTx();
+    void this.refreshBalance();
+  }
+
+  get networkName(): string {
+    return NETWORKS.find((n) => n.id === this.network)?.name ?? this.network;
+  }
+
+  showNetwork(id: string): void {
+    this.network = id;
+    localStorage.setItem(NETWORK, id);
+    this.hasRpc = rpcUrl(id) !== null;
+    this.editRpc = false;
+    void this.refreshBalance();
+  }
+
+  toggleRpc(): void {
+    this.editRpc = !this.editRpc;
+    this.rpcText = rpcUrl(this.network) ?? '';
+    this.rpcError = '';
+  }
+
+  async saveRpc(url: string): Promise<void> {
+    this.rpcError = '';
+    try {
+      await setRpcUrl(this.network, url);
+    } catch (e) {
+      this.rpcError = e instanceof Error ? e.message : String(e);
+      return;
+    }
+    this.hasRpc = rpcUrl(this.network) !== null;
+    this.editRpc = false;
+    await this.refreshBalance();
+  }
+
+  /** Asks the network's node, if the user set one; stale answers are dropped. */
+  async refreshBalance(): Promise<void> {
+    const [network, address] = [this.network, this.address];
+    this.balanceText = '…';
+    let text: string;
+    try {
+      const wei = await balance(network, address);
+      const symbol = NETWORKS.find((n) => n.id === network)?.symbol ?? '';
+      text = wei === null ? '' : `${formatUnits(wei, 18)} ${symbol}`;
+    } catch (e) {
+      text = e instanceof Error ? e.message : String(e);
+    }
+    if (network === this.network && address === this.address) this.balanceText = text;
   }
 
   async addAccount(): Promise<void> {

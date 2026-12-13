@@ -1,10 +1,11 @@
 import 'reflect-metadata';
 import './document.css';
 import { Kagi } from './kagi';
-import { setKagi } from './session';
+import { captureLink, setKagi } from './session';
 
 // The core loads first: @App defines the components as soon as its module
 // is evaluated, and they read the core from their first lifecycle hook.
+captureLink();
 setKagi(await Kagi.load());
 await import('./start');
 

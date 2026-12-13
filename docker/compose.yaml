@@ -23,6 +23,9 @@ services:
     working_dir: /app/web
     volumes:
       - ..:/app
+      # @kage/engine is a file: link to the kage repo next to this one; the
+      # link resolves to /kage inside the container.
+      - ${KAGE_DIR:-../../kage}:/kage:ro
     environment:
       HOME: /app/target/docker/home
       CARGO_HOME: /app/target/docker/cargo
