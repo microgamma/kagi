@@ -282,12 +282,12 @@ const passphraseBlock = html`
   `,
   template: html`
     <k-rain></k-rain>
-    <div class="billboard" aria-hidden="true"><span>鍵</span><span>カ</span><span>ギ</span></div>
+    <div class="billboard" aria-hidden="true"><span>鍵</span><span>か</span><span>ぎ</span></div>
     <header>
       <span class="sign" aria-hidden="true">鍵</span>
       <span class="wordmark">
         <span class="name">KAGI</span>
-        <span class="kana">カギ · KEY</span>
+        <span class="kana">かぎ · KEY</span>
       </span>
       <span class="spacer"></span>
       <span class="version">v{{ version }}</span>
