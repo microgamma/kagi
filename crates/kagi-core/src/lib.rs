@@ -23,9 +23,6 @@ mod tests {
     #[test]
     fn version_matches_the_crate() {
         let [major, minor, patch] = VERSION;
-        assert_eq!(
-            format!("{major}.{minor}.{patch}"),
-            env!("CARGO_PKG_VERSION")
-        );
+        assert_eq!(format!("{major}.{minor}.{patch}"), env!("CARGO_PKG_VERSION"));
     }
 }

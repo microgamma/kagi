@@ -324,15 +324,9 @@ mod tests {
             k.to_bytes().to_vec(),
             h("ac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80")
         );
-        assert_eq!(
-            checksummed(&address(&k.public_key())),
-            "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
-        );
+        assert_eq!(checksummed(&address(&k.public_key())), "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266");
         let k1 = account_key(mnemonic, "", 1).unwrap();
-        assert_eq!(
-            checksummed(&address(&k1.public_key())),
-            "0x70997970C51812dc3A010C7d01b50e0d17dc79C8"
-        );
+        assert_eq!(checksummed(&address(&k1.public_key())), "0x70997970C51812dc3A010C7d01b50e0d17dc79C8");
     }
 
     #[test]
@@ -382,7 +376,9 @@ mod tests {
         let n = tx.encode_unsigned(&mut unsigned).unwrap();
         assert_eq!(
             unsigned[..n].to_vec(),
-            h("02f00180843b9aca008506fc23ac008252089470997970c51812dc3a010c7d01b50e0d17dc79c8880de0b6b3a764000080c0")
+            h(
+                "02f00180843b9aca008506fc23ac008252089470997970c51812dc3a010c7d01b50e0d17dc79c8880de0b6b3a764000080c0"
+            )
         );
         // cast mktx --private-key <hardhat 0> --chain 1 --nonce 0 --gas-limit 21000
         //   --priority-gas-price 1gwei --gas-price 30gwei --value 1ether 0x7099…79C8

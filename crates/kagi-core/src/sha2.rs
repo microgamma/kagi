@@ -3,6 +3,7 @@
 /// SHA-512 round constants: the first 64 bits of the fractional parts of the
 /// cube roots of the first 80 primes (generated with `bc`, checked by the
 /// test vectors below).
+#[rustfmt::skip]
 const K512: [u64; 80] = [
     0x428a_2f98_d728_ae22, 0x7137_4491_23ef_65cd, 0xb5c0_fbcf_ec4d_3b2f, 0xe9b5_dba5_8189_dbbc,
     0x3956_c25b_f348_b538, 0x59f1_11f1_b605_d019, 0x923f_82a4_af19_4f9b, 0xab1c_5ed5_da6d_8118,
@@ -28,6 +29,7 @@ const K512: [u64; 80] = [
 
 /// SHA-512 initial state: the fractional parts of the square roots of the
 /// first 8 primes.
+#[rustfmt::skip]
 const H512: [u64; 8] = [
     0x6a09_e667_f3bc_c908, 0xbb67_ae85_84ca_a73b, 0x3c6e_f372_fe94_f82b, 0xa54f_f53a_5f1d_36f1,
     0x510e_527f_ade6_82d1, 0x9b05_688c_2b3e_6c1f, 0x1f83_d9ab_fb41_bd6b, 0x5be0_cd19_137e_2179,

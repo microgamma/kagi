@@ -159,9 +159,11 @@ mod tests {
     #[test]
     fn errors() {
         assert_eq!(to_entropy("abandon").unwrap_err(), Error::WordCount);
-        let typo = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon";
+        let typo =
+            "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon";
         assert_eq!(to_entropy(typo).unwrap_err(), Error::Checksum);
-        let unknown = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon kagi";
+        let unknown =
+            "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon kagi";
         assert_eq!(to_entropy(unknown).unwrap_err(), Error::UnknownWord);
         // Typed loosely: still the same seed.
         let loose = "  Abandon abandon ABANDON abandon abandon abandon\nabandon abandon abandon abandon abandon about ";

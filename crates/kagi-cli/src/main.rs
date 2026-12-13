@@ -62,10 +62,7 @@ type Result<T = ()> = std::result::Result<T, String>;
 /// The value of `--name`, if given.
 fn opt<'a>(args: &'a [String], name: &str) -> Result<Option<&'a str>> {
     match args.iter().position(|a| a == name) {
-        Some(i) => args
-            .get(i + 1)
-            .map(|v| Some(v.as_str()))
-            .ok_or_else(|| format!("{name} needs a value")),
+        Some(i) => args.get(i + 1).map(|v| Some(v.as_str())).ok_or_else(|| format!("{name} needs a value")),
         None => Ok(None),
     }
 }

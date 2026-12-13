@@ -12,15 +12,13 @@ use crate::modular::{self, Elem, Modulus, U256};
 #[derive(Clone, Copy)]
 pub struct FieldP;
 impl Modulus for FieldP {
-    const M: U256 =
-        modular::from_hex("fffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2f");
+    const M: U256 = modular::from_hex("fffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2f");
 }
 
 #[derive(Clone, Copy)]
 pub struct FieldN;
 impl Modulus for FieldN {
-    const M: U256 =
-        modular::from_hex("fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141");
+    const M: U256 = modular::from_hex("fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141");
 }
 
 /// A coordinate.
@@ -28,14 +26,11 @@ pub type Fe = Elem<FieldP>;
 /// A scalar.
 pub type Scalar = Elem<FieldN>;
 
-const GX: U256 =
-    modular::from_hex("79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798");
-const GY: U256 =
-    modular::from_hex("483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8");
+const GX: U256 = modular::from_hex("79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798");
+const GY: U256 = modular::from_hex("483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8");
 
 /// `n / 2`, the largest low-s value.
-const HALF_N: U256 =
-    modular::from_hex("7fffffffffffffffffffffffffffffff5d576e7357a4501ddfe92f46681b20a0");
+const HALF_N: U256 = modular::from_hex("7fffffffffffffffffffffffffffffff5d576e7357a4501ddfe92f46681b20a0");
 
 fn b3() -> Fe {
     Fe::from_u64(21)
@@ -54,10 +49,7 @@ impl Point {
     pub const IDENTITY: Self = Self { x: Fe::ZERO, y: Fe::ONE, z: Fe::ZERO };
 
     pub fn generator() -> Self {
-        Self::from_affine(
-            Fe::from_u256(&GX).unwrap_or(Fe::ZERO),
-            Fe::from_u256(&GY).unwrap_or(Fe::ZERO),
-        )
+        Self::from_affine(Fe::from_u256(&GX).unwrap_or(Fe::ZERO), Fe::from_u256(&GY).unwrap_or(Fe::ZERO))
     }
 
     fn from_affine(x: Fe, y: Fe) -> Self {
@@ -74,9 +66,7 @@ impl Point {
     pub fn lift_x(x: Fe, odd: bool) -> Option<Self> {
         let rhs = x.square() * x + Fe::from_u64(7);
         // p = 3 mod 4, so a square root is rhs^((p + 1) / 4).
-        let e = modular::from_hex(
-            "3fffffffffffffffffffffffffffffffffffffffffffffffffffffffbfffff0c",
-        );
+        let e = modular::from_hex("3fffffffffffffffffffffffffffffffffffffffffffffffffffffffbfffff0c");
         let y = rhs.pow(&e);
         if y.square().ct_eq(&rhs) == 0 {
             return None;

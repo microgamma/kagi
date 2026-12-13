@@ -222,12 +222,8 @@ impl<P: Modulus> Elem<P> {
 
     /// 1 when equal.
     pub fn ct_eq(&self, other: &Self) -> u64 {
-        let d = [
-            self.0[0] ^ other.0[0],
-            self.0[1] ^ other.0[1],
-            self.0[2] ^ other.0[2],
-            self.0[3] ^ other.0[3],
-        ];
+        let d =
+            [self.0[0] ^ other.0[0], self.0[1] ^ other.0[1], self.0[2] ^ other.0[2], self.0[3] ^ other.0[3]];
         is_zero(&d)
     }
 
@@ -318,8 +314,7 @@ mod tests {
     #[derive(Clone, Copy)]
     struct N;
     impl Modulus for N {
-        const M: U256 =
-            from_hex("fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141");
+        const M: U256 = from_hex("fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141");
     }
     type S = Elem<N>;
 

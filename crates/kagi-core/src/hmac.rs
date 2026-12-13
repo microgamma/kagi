@@ -102,8 +102,7 @@ mod tests {
     fn long_key() {
         let key = [0xaau8; 131];
         assert_eq!(
-            HmacSha256::mac(&key, b"Test Using Larger Than Block-Size Key - Hash Key First")
-                .to_vec(),
+            HmacSha256::mac(&key, b"Test Using Larger Than Block-Size Key - Hash Key First").to_vec(),
             h("60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54")
         );
     }
