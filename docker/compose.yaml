@@ -1,0 +1,44 @@
+# One kagi per worktree: the web app at ${SLUG}.kagi.localhost and a local
+# chain at chain.${SLUG}.kagi.localhost, both behind the project's Traefik.
+
+services:
+  # Anvil with its default mnemonic ("test test … junk"): account 0 is
+  # 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266 with 10000 ETH. Dev only.
+  chain:
+    image: ghcr.io/foundry-rs/foundry:latest
+    restart: unless-stopped
+    entrypoint: [anvil, --host, 0.0.0.0, --chain-id, "31337"]
+    networks:
+      stack:
+        aliases: ["${SLUG}-chain"]
+
+  # Vite in watch mode; editing a crate rebuilds the wasm and reloads the page.
+  # Cargo builds into target/docker so it never clobbers the host's target.
+  web:
+    build:
+      context: .
+      dockerfile: web.Dockerfile
+    restart: unless-stopped
+    user: "${UID:-1000}:${GID:-1000}"
+    working_dir: /app/web
+    volumes:
+      - ..:/app
+      # @kage/engine is a file: link to the kage repo next to this one; the
+      # link resolves to /kage inside the container.
+      - ${KAGE_DIR:-../../kage}:/kage:ro
+    environment:
+      HOME: /app/target/docker/home
+      CARGO_HOME: /app/target/docker/cargo
+      CARGO_TARGET_DIR: /app/target/docker/target
+    command:
+      - sh
+      - -c
+      - npm install --no-audit --no-fund && npm start -- --host 0.0.0.0
+    networks:
+      stack:
+        aliases: ["${SLUG}-web"]
+
+networks:
+  stack:
+    name: kagi-dev
+    external: true

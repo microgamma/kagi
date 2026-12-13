@@ -8,15 +8,22 @@
     "wasm": "../scripts/build-wasm.sh",
     "start": "npm run wasm && vite",
     "build": "npm run wasm && tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "e2e": "playwright test"
   },
   "dependencies": {
+    "@fontsource-variable/tilt-neon": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/share-tech-mono": "^5.3.1",
+    "@kage/engine": "file:../../kage/packages/engine",
     "@microphi/di": "^2.16.0",
     "@microphi/flux": "^3.4.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "~7.8.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^24.19.5",
     "typescript": "~6.0.2",
     "vite": "^8.4.2"
   }

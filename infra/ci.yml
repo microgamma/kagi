@@ -1,0 +1,90 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  The role GitHub Actions assumes, through OIDC, to deploy kagi's web stack
+  (infra/web.yml) from microgamma/kagi's `web` environment. No access keys.
+
+Parameters:
+  Repository:
+    Type: String
+    Default: microgamma/kagi
+  WebStack:
+    Type: String
+    Default: kagi-web
+  HostedZoneId:
+    Type: String
+    Default: Z3QXSPQKZMPFSD
+    Description: The zone the web stack writes its DNS records in.
+  OidcProviderArn:
+    Type: String
+    Description: The account's token.actions.githubusercontent.com provider.
+
+Resources:
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: kagi-web-deploy
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Ref OidcProviderArn
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                # Only jobs that run in the `web` environment, which only
+                # master may deploy to.
+                token.actions.githubusercontent.com:sub: !Sub 'repo:${Repository}:environment:web'
+      Policies:
+        - PolicyName: deploy-web
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: Stack
+                Effect: Allow
+                Action:
+                  - cloudformation:CreateChangeSet
+                  - cloudformation:DescribeChangeSet
+                  - cloudformation:ExecuteChangeSet
+                  - cloudformation:DeleteChangeSet
+                  - cloudformation:DescribeStacks
+                  - cloudformation:DescribeStackEvents
+                  - cloudformation:GetTemplateSummary
+                Resource: !Sub 'arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${WebStack}/*'
+              - Sid: WhatTheStackManages
+                Effect: Allow
+                Action:
+                  - s3:CreateBucket
+                  - s3:PutBucketPolicy
+                  - s3:GetBucketPolicy
+                  - s3:PutBucketPublicAccessBlock
+                  - s3:PutBucketOwnershipControls
+                  - s3:PutEncryptionConfiguration
+                  - s3:GetBucketLocation
+                  - s3:ListBucket
+                  - s3:GetObject
+                  - s3:PutObject
+                  - s3:DeleteObject
+                  - cloudfront:*Distribution*
+                  - cloudfront:*OriginAccessControl*
+                  - cloudfront:*ResponseHeadersPolicy*
+                  - cloudfront:GetCachePolicy
+                  - cloudfront:ListCachePolicies
+                  - cloudfront:CreateInvalidation
+                  - cloudfront:TagResource
+                  - acm:DescribeCertificate
+                  - route53:GetChange
+                Resource: '*'
+              - Sid: Dns
+                Effect: Allow
+                Action:
+                  - route53:ChangeResourceRecordSets
+                  - route53:ListResourceRecordSets
+                  - route53:GetHostedZone
+                Resource: !Sub 'arn:aws:route53:::hostedzone/${HostedZoneId}'
+
+Outputs:
+  RoleArn:
+    Value: !GetAtt DeployRole.Arn
