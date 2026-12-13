@@ -1,0 +1,81 @@
+/*
+ * The street behind the terminal, in the document (shadow roots cannot
+ * register fonts): teal smog above, the city's sodium-orange glow below,
+ * rain falling through both (k-rain), and a CRT over everything.
+ */
+@import '@fontsource-variable/tilt-neon';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/600.css';
+@import '@fontsource/share-tech-mono';
+
+:root {
+  color-scheme: dark;
+  --k-bg: #03080b;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--k-bg);
+}
+
+body {
+  min-height: 100vh;
+  overflow-x: hidden;
+  background:
+    /* a searchlight crossing the smog */
+    linear-gradient(100deg, transparent 38%, rgb(140 220 235 / 0.05) 46%, transparent 54%) 0 0 / 300% 100%,
+    /* the city glow on the low clouds */
+    radial-gradient(140% 55% at 50% 110%, rgb(255 122 26 / 0.38) 0%, rgb(255 80 40 / 0.12) 45%, transparent 75%),
+    radial-gradient(60% 40% at 85% 100%, rgb(255 61 127 / 0.16), transparent 70%),
+    linear-gradient(180deg, #020608 0%, #06161c 45%, #0b1a1e 70%, #1a1310 100%);
+  background-attachment: fixed;
+  animation: searchlight 18s ease-in-out infinite alternate;
+}
+
+@keyframes searchlight {
+  from {
+    background-position:
+      100% 0,
+      0 0,
+      0 0,
+      0 0;
+  }
+  to {
+    background-position:
+      0% 0,
+      0 0,
+      0 0,
+      0 0;
+  }
+}
+
+/* The CRT: scanlines and a vignette, never in the way. */
+html::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(180deg, rgb(0 0 0 / 0) 0 2px, rgb(0 0 0 / 0.24) 2px 3px),
+    radial-gradient(ellipse at center, rgb(0 0 0 / 0) 58%, rgb(0 0 0 / 0.6) 100%);
+  mix-blend-mode: multiply;
+}
+
+k-root {
+  position: relative;
+  z-index: 1;
+}
+
+::selection {
+  background: #ff9e3d;
+  color: #03080b;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body {
+    animation: none;
+  }
+}

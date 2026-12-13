@@ -15,7 +15,7 @@
     // re-initialise them to undefined after the decorator ran.
     "useDefineForClassFields": false,
     "noEmit": true,
-    "types": ["vite/client"]
+    "types": ["vite/client", "node"]
   },
-  "include": ["src/**/*.ts", "vite.config.ts"]
+  "include": ["src/**/*.ts", "e2e/**/*.ts", "vite.config.ts", "playwright.config.ts"]
 }
