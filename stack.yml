@@ -1,0 +1,9 @@
+# stack-up config: /up, /down. Hosts are [subdomain.]<slug>.kagi.localhost.
+project: kagi
+proxy: traefik
+port: 8105                 # 80 is microgamma's proxy, 8100-8104 the others
+network: kagi-dev
+compose: docker/compose.yaml
+routes:
+  web: { subdomain: "", port: 4300 }
+  chain: { subdomain: chain, port: 8545 }
