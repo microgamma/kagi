@@ -1,0 +1,23 @@
+{
+  "name": "kagi",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "wasm": "../scripts/build-wasm.sh",
+    "start": "npm run wasm && vite",
+    "build": "npm run wasm && tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@microphi/di": "^2.16.0",
+    "@microphi/flux": "^3.4.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "~7.8.0"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.2",
+    "vite": "^8.4.2"
+  }
+}

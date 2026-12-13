@@ -1,0 +1,18 @@
+[workspace]
+resolver = "3"
+members = ["crates/kagi-core", "crates/kagi-cli", "crates/kagi-wasm"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+repository = "https://github.com/microgamma/kagi"
+
+# Everything that touches a key has no dependencies: the core, the CLI and
+# the wasm build. Keep this section empty.
+[workspace.dependencies]
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"

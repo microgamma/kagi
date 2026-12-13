@@ -1,0 +1,13 @@
+[package]
+name = "kagi-wasm"
+description = "kagi's core for web pages, as raw wasm exports"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+kagi-core = { path = "../kagi-core" }
