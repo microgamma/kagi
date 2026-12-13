@@ -6,7 +6,7 @@ const DIGITS: &[u8; 16] = b"0123456789abcdef";
 /// Panics if `out` is too small.
 pub fn encode<'a>(bytes: &[u8], out: &'a mut [u8]) -> &'a str {
     let out = &mut out[..bytes.len() * 2];
-    for (pair, b) in out.chunks_exact_mut(2).zip(bytes) {
+    for (pair, b) in out.as_chunks_mut::<2>().0.iter_mut().zip(bytes) {
         pair[0] = DIGITS[(b >> 4) as usize];
         pair[1] = DIGITS[(b & 15) as usize];
     }

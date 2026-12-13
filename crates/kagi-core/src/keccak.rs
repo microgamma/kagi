@@ -112,10 +112,8 @@ impl Keccak256 {
     }
 
     fn absorb(&mut self) {
-        for (lane, chunk) in self.state.iter_mut().zip(self.buf.chunks_exact(8)) {
-            let mut b = [0u8; 8];
-            b.copy_from_slice(chunk);
-            *lane ^= u64::from_le_bytes(b);
+        for (lane, chunk) in self.state.iter_mut().zip(self.buf.as_chunks::<8>().0) {
+            *lane ^= u64::from_le_bytes(*chunk);
         }
         keccak_f(&mut self.state);
         self.len = 0;
@@ -127,8 +125,8 @@ impl Keccak256 {
         self.buf[RATE - 1] ^= 0x80;
         self.absorb();
         let mut out = [0u8; 32];
-        for (chunk, lane) in out.chunks_exact_mut(8).zip(self.state) {
-            chunk.copy_from_slice(&lane.to_le_bytes());
+        for (chunk, lane) in out.as_chunks_mut::<8>().0.iter_mut().zip(self.state) {
+            *chunk = lane.to_le_bytes();
         }
         out
     }
