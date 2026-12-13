@@ -3,6 +3,16 @@
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 
+pub mod bip32;
+pub mod bip39;
+pub mod eth;
+pub mod hex;
+pub mod hmac;
+pub mod keccak;
+pub mod modular;
+pub mod secp256k1;
+pub mod sha2;
+
 /// The version of the core, as `[major, minor, patch]`.
 pub const VERSION: [u8; 3] = [0, 1, 0];
 
